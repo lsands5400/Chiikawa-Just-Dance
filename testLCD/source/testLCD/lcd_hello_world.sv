@@ -1,243 +1,234 @@
-
 module lcd_hello_world #(
-    parameter integer CLK_HZ = 12000000
+    parameter integer CLK_HZ = 12_000_000
 )(
-    input  logic clk,
-    input  logic reset,
+    input  logic       clk,
+    input  logic       reset, // Active-low reset
 
-    output logic lcd_rs,
-    output logic lcd_rw,
-    output logic lcd_e,
-    output logic [3:0] lcd_db
+    output logic       transistor_rs,
+    output logic       transistor_e,
+    output logic [3:0] transistor_db,
+    output logic       debug_powerup
 );
 
-    // Timing parameters
-    localparam integer POWER_WAIT = CLK_HZ / 20;     // 50 ms
-    localparam integer SHORT_WAIT = CLK_HZ / 10000;  // 100 us
-    localparam integer LONG_WAIT  = CLK_HZ / 500;    // 2 ms
-	localparam integer INIT_WAIT = CLK_HZ / 200; // 5 ms
+    // Timing in clock cycles
+    localparam integer POWER_WAIT = CLK_HZ / 10;      // 100 ms power-on settle
+    localparam integer INIT1_WAIT = (CLK_HZ / 1000) * 5; // 5 ms (>= 4.1 ms required)
+    localparam integer INIT_WAIT  = CLK_HZ / 1000;    // 1 ms (>= 100 us required)
+    localparam integer CMD_WAIT   = CLK_HZ / 1000;    // 1 ms normal command/data
+    localparam integer CLEAR_WAIT = CLK_HZ / 100;     // 10 ms clear display (> 1.52 ms)
+    localparam integer E_CYCLES   = CLK_HZ / 100_000; // 10 us E high / E low
+
+    localparam logic [5:0] LAST_INDEX = 6'd35;
 
     typedef enum logic [2:0] {
         POWER_UP,
         SETUP,
-        ENABLE_HIGH,
-        ENABLE_LOW,
-        WAIT_TIME,
+        E_HIGH,
+        E_LOW,
+        EXEC_WAIT,
         FINISHED
     } state_t;
 
     state_t state;
 
     logic [31:0] timer;
-    logic [5:0] index;
-    logic nibble_phase;
+    logic [5:0]  index;
+    logic        nibble_phase;
 
-    logic [7:0] current_byte;
-    logic current_rs;
-    logic [3:0] current_nibble;
-    logic special_nibble;
+    logic [7:0]  current_byte;
+    logic        current_rs;
+    logic [3:0]  current_nibble;
 
-    // LCD message sequence:
-    // 0-3: Special initialization nibbles
-    // 4: Function set
-    // 5: Display ON
-    // 6: Clear display
-    // 7: Entry mode
-    // 8-19: HELLO WORLD!
-    // 20: Move cursor to second line
-    // 21-35: ICE40 UP5K TEST
+    logic        lcd_rs;
+    logic        lcd_e;
+    logic [3:0]  lcd_db;
 
-    function automatic [7:0] get_data(input logic [5:0] i);
+    // Index map:
+    // 0..3:   3, 3, 3, 2 initialization nibbles (4-bit mode entry)
+    // 4:      0x28 function set (4-bit, 2 lines, 5x8 dots)
+    // 5:      0x0C display on, cursor off, blink off
+    // 6:      0x01 clear display
+    // 7:      0x06 entry mode (increment cursor, no shift)
+    // 8..19:  "HELLO WORLD!"
+    // 20:     0xC0 DDRAM address for line 2, column 0
+    // 21..35: "ICE40 UP5K TEST"
+    function automatic logic [7:0] get_data(input logic [5:0] i);
         case (i)
-            4:  get_data = 8'h28; // 4-bit, 2-line, 5x8
-            5:  get_data = 8'h0C; // Display ON
-            6:  get_data = 8'h01; // Clear display
-            7:  get_data = 8'h06; // Entry mode
+            6'd4:  get_data = 8'h28;
+            6'd5:  get_data = 8'h0C;
+            6'd6:  get_data = 8'h01;
+            6'd7:  get_data = 8'h06;
 
-            8:  get_data = "H";
-            9:  get_data = "E";
-            10: get_data = "L";
-            11: get_data = "L";
-            12: get_data = "O";
-            13: get_data = " ";
-            14: get_data = "W";
-            15: get_data = "O";
-            16: get_data = "R";
-            17: get_data = "L";
-            18: get_data = "D";
-            19: get_data = "!";
+            6'd8:  get_data = "H";
+            6'd9:  get_data = "E";
+            6'd10: get_data = "L";
+            6'd11: get_data = "L";
+            6'd12: get_data = "O";
+            6'd13: get_data = " ";
+            6'd14: get_data = "W";
+            6'd15: get_data = "O";
+            6'd16: get_data = "R";
+            6'd17: get_data = "L";
+            6'd18: get_data = "D";
+            6'd19: get_data = "!";
 
-            20: get_data = 8'hC0; // Second line
+            6'd20: get_data = 8'hC0;
 
-            21: get_data = "I";
-            22: get_data = "C";
-            23: get_data = "E";
-            24: get_data = "4";
-            25: get_data = "0";
-            26: get_data = " ";
-            27: get_data = "U";
-            28: get_data = "P";
-            29: get_data = "5";
-            30: get_data = "K";
-            31: get_data = " ";
-            32: get_data = "T";
-            33: get_data = "E";
-            34: get_data = "S";
-            35: get_data = "T";
+            6'd21: get_data = "I";
+            6'd22: get_data = "C";
+            6'd23: get_data = "E";
+            6'd24: get_data = "4";
+            6'd25: get_data = "0";
+            6'd26: get_data = " ";
+            6'd27: get_data = "U";
+            6'd28: get_data = "P";
+            6'd29: get_data = "5";
+            6'd30: get_data = "K";
+            6'd31: get_data = " ";
+            6'd32: get_data = "T";
+            6'd33: get_data = "E";
+            6'd34: get_data = "S";
+            6'd35: get_data = "T";
 
             default: get_data = 8'h00;
         endcase
     endfunction
 
     function automatic logic get_rs(input logic [5:0] i);
-        if (i >= 8 && i <= 19)
-            get_rs = 1'b1;
-        else if (i >= 21 && i <= 35)
+        if ((i >= 6'd8 && i <= 6'd19) || (i >= 6'd21 && i <= 6'd35))
             get_rs = 1'b1;
         else
             get_rs = 1'b0;
     endfunction
 
+    function automatic integer get_exec_wait(input logic [5:0] i);
+        if (i == 6'd0)
+            get_exec_wait = INIT1_WAIT;
+        else if (i < 6'd4)
+            get_exec_wait = INIT_WAIT;
+        else if (i == 6'd6)
+            get_exec_wait = CLEAR_WAIT;
+        else
+            get_exec_wait = CMD_WAIT;
+    endfunction
+
     always_comb begin
         current_byte = get_data(index);
-        current_rs = get_rs(index);
+        current_rs   = get_rs(index);
 
-        // First four initialization operations are single nibbles.
-        special_nibble = (index < 4);
-
-        case (index)
-            0, 1, 2: current_nibble = 4'h3;
-            3:       current_nibble = 4'h2;
-            default: begin
-                if (!nibble_phase)
-                    current_nibble = current_byte[7:4];
-                else
-                    current_nibble = current_byte[3:0];
-            end
-        endcase
+        if (index == 6'd0 || index == 6'd1 || index == 6'd2)
+            current_nibble = 4'h3;
+        else if (index == 6'd3)
+            current_nibble = 4'h2;
+        else if (!nibble_phase)
+            current_nibble = current_byte[7:4];
+        else
+            current_nibble = current_byte[3:0];
     end
 
-    // R/W is permanently low: write only.
-    assign lcd_rw = 1'b0;
-
-    always_ff @(posedge clk) begin
-        if (reset) begin
+    always_ff @(posedge clk or negedge reset) begin
+        if (!reset) begin
             state        <= POWER_UP;
-            timer        <= 0;
-            index        <= 0;
-            nibble_phase <= 0;
+            timer        <= 32'd0;
+            index        <= 6'd0;
+            nibble_phase <= 1'b0;
 
-            lcd_rs       <= 0;
-            lcd_e        <= 0;
-            lcd_db       <= 0;
-        end
-        else begin
+            lcd_rs       <= 1'b0;
+            lcd_e        <= 1'b0;
+            lcd_db       <= 4'd0;
+        end else begin
             case (state)
-
-                // Wait for LCD power supply to stabilize.
                 POWER_UP: begin
-                    lcd_e <= 0;
+                    lcd_e  <= 1'b0;
+                    lcd_rs <= 1'b0;
+                    lcd_db <= 4'd0;
 
                     if (timer >= POWER_WAIT - 1) begin
-                        timer <= 0;
-                        state <= SETUP;
-                    end
-                    else begin
-                        timer <= timer + 1;
+                        timer        <= 32'd0;
+                        index        <= 6'd0;
+                        nibble_phase <= 1'b0;
+                        state        <= SETUP;
+                    end else begin
+                        timer <= timer + 32'd1;
                     end
                 end
 
-                // Put data and control signals on LCD pins.
                 SETUP: begin
-                    lcd_rs <= special_nibble ? 0 : current_rs;
-                    lcd_db <= current_nibble;
-                    lcd_e  <= 0;
-
-                    timer <= 0;
-                    state <= ENABLE_HIGH;
-                end
-
-                // Enable pulse.
-                ENABLE_HIGH: begin
-					lcd_e <= 1;
-
-					if (timer >= 11) begin
-						timer <= 0;
-						state <= ENABLE_LOW;
-					end
-					else begin
-						timer <= timer + 1;
+					lcd_rs <= (index < 6'd4) ? 1'b0 : current_rs;
+					lcd_db <= current_nibble;
+					lcd_e  <= 1'b0;
+					if (timer >= E_CYCLES - 1) begin
+						timer <= 32'd0;
+						state <= E_HIGH;
+					end else begin
+						timer <= timer + 32'd1;
 					end
 				end
 
-                // Falling edge latches the nibble.
-                ENABLE_LOW: begin
-                    lcd_e <= 0;
+                E_HIGH: begin
+                    lcd_e <= 1'b1;
 
-                    if (timer >= 2) begin
-                        timer <= 0;
-                        state <= WAIT_TIME;
-                    end
-                    else begin
-                        timer <= timer + 1;
+                    if (timer >= E_CYCLES - 1) begin
+                        timer <= 32'd0;
+                        state <= E_LOW;
+                    end else begin
+                        timer <= timer + 32'd1;
                     end
                 end
 
-                // Allow LCD controller to process the data.
-                WAIT_TIME: begin
+                E_LOW: begin
+                    lcd_e <= 1'b0;
 
-                    if (timer >= (
-						index == 0 ? INIT_WAIT :
-						index == 6 ? LONG_WAIT :
-									 SHORT_WAIT
-					) - 1) begin
+                    if (timer >= E_CYCLES - 1) begin
+                        timer <= 32'd0;
+                        state <= EXEC_WAIT;
+                    end else begin
+                        timer <= timer + 32'd1;
+                    end
+                end
 
-                        timer <= 0;
+                EXEC_WAIT: begin
+                    if (timer >= get_exec_wait(index) - 1) begin
+                        timer <= 32'd0;
 
-                        if (special_nibble) begin
-                            if (index == 3) begin
-                                index        <= 4;
-                                nibble_phase <= 0;
-                            end
-                            else begin
-                                index <= index + 1;
-                            end
-
+                        if (index < 6'd4) begin
+                            index <= index + 6'd1;
                             state <= SETUP;
-                        end
+                        end else if (!nibble_phase) begin
+                            nibble_phase <= 1'b1;
+                            state        <= SETUP;
+                        end else begin
+                            nibble_phase <= 1'b0;
 
-                        else if (!nibble_phase) begin
-                            nibble_phase <= 1;
-                            state <= SETUP;
-                        end
-
-                        else begin
-                            nibble_phase <= 0;
-
-                            if (index == 35) begin
+                            if (index >= LAST_INDEX) begin
                                 state <= FINISHED;
-                            end
-                            else begin
-                                index <= index + 1;
+                            end else begin
+                                index <= index + 6'd1;
                                 state <= SETUP;
                             end
                         end
-                    end
-                    else begin
-                        timer <= timer + 1;
+                    end else begin
+                        timer <= timer + 32'd1;
                     end
                 end
 
-                // Keep the message on the display.
                 FINISHED: begin
-                    lcd_e <= 0;
-                    lcd_rs <= 0;
+                    lcd_e  <= 1'b0;
+                    lcd_rs <= 1'b0;
+                    timer  <= 32'd0;
                 end
 
-                default: state <= POWER_UP;
-
+                default: begin
+                    state <= POWER_UP;
+                    timer <= 32'd0;
+                end
             endcase
         end
     end
+
+    assign transistor_rs = ~lcd_rs;
+    assign transistor_e  = ~lcd_e;
+    assign transistor_db = ~lcd_db;
+    assign debug_powerup = (state == POWER_UP);
 
 endmodule

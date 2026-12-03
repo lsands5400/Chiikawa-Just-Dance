@@ -3,12 +3,13 @@ module top (
     input  logic reset,
 
     output logic lcd_rs,
-    output logic lcd_rw,
     output logic lcd_e,
-    output logic [3:0] lcd_db
+    output logic [3:0] lcd_db,
+	output logic debug_powerup
+
 );
 
-    logic clk_12mhz;
+    logic int_osc;
 	
 	// Internal High Speed Oscillator generates clock signal at 
     // 12 MHz
@@ -19,13 +20,13 @@ module top (
     lcd_hello_world #(
         .CLK_HZ(12000000)
     ) lcd_inst (
-        .clk(innt_osc),
+        .clk(int_osc),
         .reset(reset),
 
-        .lcd_rs(lcd_rs),
-        .lcd_rw(lcd_rw),
-        .lcd_e(lcd_e),
-        .lcd_db(lcd_db)
+        .transistor_rs(lcd_rs),
+        .transistor_e(lcd_e),
+        .transistor_db(lcd_db),
+		.debug_powerup(debug_powerup)
     );
 
 endmodule
