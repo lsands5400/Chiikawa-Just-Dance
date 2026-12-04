@@ -7,7 +7,6 @@ module lcd_hello_world #(
     output logic       transistor_rs,
     output logic       transistor_e,
     output logic [3:0] transistor_db,
-    output logic       debug_powerup
 );
 
     // Timing constants
@@ -263,7 +262,5 @@ module lcd_hello_world #(
     assign transistor_rs = ~lcd_rs;
     assign transistor_e  = ~(state == E_HIGH);
     assign transistor_db = ~lcd_db;
-
-    assign debug_powerup = (state == POWER_UP);
 
 endmodule
