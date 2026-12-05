@@ -1,12 +1,3 @@
-/**
-    Main: Contains main function for AES SPI communication with FPGA.
-    Sends the plaintext and key over SPI to the FPGA and then receives back
-    the cyphertext. The cyphertext is then compared against the solution
-    listed in Appendix A of the AES FIPS 197 standard.
-    @file lab7.c
-    @author Josh Brake
-    @version 1.0 7/13/2021
-*/
 #include <stdio.h>
 #include <stm32l432xx.h>
 #include "STM32L432KC.h"
@@ -17,6 +8,8 @@
 ////////////////////////////////////////////////
 
 #define MCK_FREQ 100000
+#define SONG PA8 
+#define START PA9
 
 ////////////////////////////////////////////////
 // Function Prototypes
@@ -39,6 +32,18 @@ int main(void) {
   // the phase for the SPI clock is 1 and the polarity is 0
   initSPI(1, 0, 0);
 
+  // wait for start signal and song selection
+  while(!START); // TODO: can I replace this with spi_ready/load?
+  printf("Game starting...");
+
+  // read song selection
+  int songChoice = digitalRead(SONG);
+  if(songChoice == 0) {
+    printf("Song selected: Morning Song");
+  }
+  else {
+    printf("Song selected: Pajama Party");
+  }
 
   // Load and done pins
   pinMode(PA5, GPIO_OUTPUT);  // LOAD
@@ -54,8 +59,7 @@ int main(void) {
   pinMode(PA11, GPIO_OUTPUT);
   digitalWrite(PA11, 1);
 
-
-  // hardware accelerated encryption
+  // send categories
   sendCategories(category);
 }
 
@@ -69,12 +73,13 @@ void sendCategories(char* category) {
     // Write LOAD high
     digitalWrite(PA5, 1);
 
-    // Send plaintext
+    // Send categories
+    // TODO: currently, this loop never ends
     for(i = 0; i < 4; i++) {
         digitalWrite(PA11, 1); // Arificial CE high
         spiSendReceive(category[i]);
         digitalWrite(PA11, 0); // Arificial CE low
-        if(i == 4) {
+        if(i == 3) {
             i == 0;
         }
     }
@@ -82,3 +87,4 @@ void sendCategories(char* category) {
     while(SPI1->SR & SPI_SR_BSY); // Confirm all SPI transactions are completed
     digitalWrite(PA5, 0); // Write LOAD low
 }
+
