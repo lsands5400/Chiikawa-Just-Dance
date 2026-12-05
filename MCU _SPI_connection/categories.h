@@ -6,10 +6,10 @@
 
 // Output score string
 const char* category[4] = {
-"Perfect   ",
-"Good      ",
-"OK        ",
-"Miss      "
+"Perfect  ",
+"Good     ",
+"OK       ",
+"Miss     "
 };
 
 #endif     

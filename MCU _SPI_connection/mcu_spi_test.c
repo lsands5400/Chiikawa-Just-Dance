@@ -81,5 +81,4 @@ void sendCategories(char* category) {
 
     while(SPI1->SR & SPI_SR_BSY); // Confirm all SPI transactions are completed
     digitalWrite(PA5, 0); // Write LOAD low
-
 }
