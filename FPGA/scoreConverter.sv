@@ -5,7 +5,7 @@
 // It takes the char[] input from the MCU and converts it to a score.
 // Converts the received judgment into a score addend and new combo.
 module scoreConverter (
-    input logic [79:0] chars,
+    input logic [71:0] chars,
     input logic [3:0] comboIn,
     input logic same,
 
@@ -22,7 +22,7 @@ module scoreConverter (
         case (chars)
 
             // Perfect
-            80'h50_65_72_66_65_63_74_20_20_20: begin
+            72'h50_65_72_66_65_63_74_20_20: begin
 
                 if (same) begin
                     comboOut = comboIn + 4'd1;
@@ -36,19 +36,19 @@ module scoreConverter (
             end
 
             // Good
-            80'h47_6F_6F_64_20_20_20_20_20_20: begin
+            72'h47_6F_6F_64_20_20_20_20_20: begin
                 scoreAddend = 16'd2000;
                 comboOut = 4'd0;
             end
 
             // OK
-            80'h4F_4B_20_20_20_20_20_20_20_20: begin
+            72'h4F_4B_20_20_20_20_20_20_20: begin
                 scoreAddend = 16'd1000;
                 comboOut = 4'd0;
             end
 
             // Miss
-            80'h4D_69_73_73_20_20_20_20_20_20: begin
+            72'h4D_69_73_73_20_20_20_20_20: begin
                 scoreAddend = 16'd0;
                 comboOut = 4'd0;
             end

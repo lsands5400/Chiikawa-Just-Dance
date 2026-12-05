@@ -12,7 +12,7 @@ module spiReceiver (
     input logic game_ready,
 
     // Completed judgment
-    output logic [79:0] category,
+    output logic [71:0] category,
     output logic category_valid,
 
     // Status signals
@@ -55,7 +55,7 @@ module spiReceiver (
     // SPI receiver registers
     // ----------------------------------------
 
-    logic [79:0] shift_reg;
+    logic [71:0] shift_reg;
     logic [6:0] bit_count;
 
     logic frame_allowed;
@@ -82,13 +82,13 @@ module spiReceiver (
             sclk_prev <= 1'b0;
             cs_prev <= 1'b1;
 
-            shift_reg <= 80'b0;
+            shift_reg <= 72'b0;
             bit_count <= 7'b0;
 
             frame_allowed <= 1'b0;
             overflow <= 1'b0;
 
-            category <= 80'h20_20_20_20_20_20_20_20_20_20;
+            category <= 72'h20_20_20_20_20_20_20_20_20;
             category_valid <= 1'b0;
 
             frame_error <= 1'b0;
@@ -109,7 +109,7 @@ module spiReceiver (
 
             // Start of SPI transaction.
             if (cs_falling) begin
-                shift_reg <= 80'b0;
+                shift_reg <= 72'b0;
                 bit_count <= 7'b0;
 
                 frame_allowed <= spi_ready;
@@ -121,7 +121,7 @@ module spiReceiver (
 
                 if (frame_allowed) begin
 
-                    if (bit_count < 80) begin
+                    if (bit_count < 72) begin
                         shift_reg <= {
                             shift_reg[78:0],
                             mosi_sync
@@ -143,7 +143,7 @@ module spiReceiver (
                 frame_allowed <= 1'b0;
 
                 if (frame_allowed &&
-                    bit_count == 80 &&
+                    bit_count == 72 &&
                     !overflow) begin
 
                     category <= shift_reg;

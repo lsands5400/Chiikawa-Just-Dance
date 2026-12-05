@@ -3,7 +3,7 @@ module gameFSM (
     input logic reset,
 
     // category from SPI receiver
-    input logic [79:0] category,
+    input logic [71:0] category,
     input logic category_valid,
     input logic same,
 
@@ -39,7 +39,7 @@ module gameFSM (
     logic ram_write_en;
 
     // category storage
-    logic [79:0] category_reg;
+    logic [71:0] category_reg;
 
     // Previous values read from RAM
     logic [16:0] old_score;
@@ -170,7 +170,7 @@ module gameFSM (
         if (reset) begin
             state <= INIT_SCORE;
 
-            category_reg <= 80'b0;
+            category_reg <= 72'b0;
 
             old_score <= 17'b0;
             old_combo <= 4'b0;

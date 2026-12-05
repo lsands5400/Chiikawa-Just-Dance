@@ -18,7 +18,7 @@ module top(input logic start,
             output logic [7:0] lcd_db);
     logic[319:0] songSelLCD, jdLCD, lcd;
     logic[159:0] lcdRow1, lcdRow2;
-	  logic gameStart;
+	logic gameStart, int_osc, ready, done, frame_error;
 
     assign lcdRow1 = lcd[319:160];
 	  assign lcdRow2 = lcd[159:0];

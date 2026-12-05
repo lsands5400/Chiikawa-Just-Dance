@@ -19,10 +19,10 @@ module justDance (
     output logic frame_error
 );
 
-    logic [79:0] category;
+    logic [71:0] category;
     logic category_valid;
 
-    logic [79:0] previousCategory;
+    logic [71:0] previousCategory;
     logic sameAsLast;
     logic judgmentAccepted;
 
@@ -66,7 +66,7 @@ module justDance (
     always_ff @(posedge clk or posedge reset) begin
         if (reset) begin
             previousCategory <=
-                80'h20_20_20_20_20_20_20_20_20_20;
+                72'h20_20_20_20_20_20_20_20_20;
         end
         else if (judgmentAccepted) begin
             previousCategory <= category;

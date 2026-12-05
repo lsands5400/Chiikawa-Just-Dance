@@ -2,7 +2,7 @@
 module display (
     input logic [47:0] scoreDots,
     input logic [47:0] comboDots,
-    input logic [79:0] category,
+    input logic [71:0] category,
     output logic [319:0] lcd
 );
 
@@ -20,7 +20,7 @@ module display (
 
         // Row 2: Judgment + combo
         lcd[159:0] = {
-            category[79:24], // First 7 characters
+            category[71:16], // First 7 characters
             8'h20,
             8'h43, 8'h3A,
             comboDots[39:0]
