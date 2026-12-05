@@ -11,11 +11,11 @@ module top(input logic start,
 
             output logic spi_ready,
             
-            output logic song
+            output logic song,
             
             output logic lcd_rs,
             output logic lcd_e,
-            output logic [3:0] lcd_db,);
+            output logic [7:0] lcd_db);
     logic[319:0] songSelLCD, jdLCD, lcd;
     logic[159:0] lcdRow1, lcdRow2;
 	  logic gameStart;
@@ -27,6 +27,9 @@ module top(input logic start,
     // 12 MHz
     HSOSC #(.CLKHF_DIV(2'b10))
 		clk (.CLKHFPU(1'b1), .CLKHFEN(1'b1), .CLKHF(int_osc));
+	
+	logic en;
+	assign en = 1;
 
     lcdMux lm(start, jdLCD, songSelLCD, lcd);
     songFSM sf(int_osc, reset, en, songSelect, start, 

@@ -8,7 +8,7 @@ module lcdOutput #(
 
     output logic          transistor_rs,
     output logic          transistor_e,
-    output logic [3:0]    transistor_db
+    output logic [7:0]    transistor_db
 );
 
     // Timing constants
@@ -19,7 +19,21 @@ module lcdOutput #(
     localparam integer INIT_WAIT    = CLK_HZ / 5_000;     // 200 us (> 100 us required)
     localparam integer CLEAR_WAIT   = CLK_HZ / 400;       // 2.5 ms (> 1.52 ms required)
 
-    localparam logic [5:0] LAST_INDEX = 6'd50;
+    // Sequence (50 total 8-bit transfers):
+    // 0:     0x30 - Function set 8-bit (wait 5 ms)
+    // 1:     0x30 - Function set 8-bit (wait 200 us)
+    // 2:     0x30 - Function set 8-bit (wait 200 us)
+    // 3:     0x38 - Function set: 8-bit, 2 lines, 5x8 dots
+    // 4:     0x08 - Display OFF
+    // 5:     0x01 - Clear display (wait 2.5 ms)
+    // 6:     0x06 - Entry mode set: increment
+    // 7:     0x0C - Display ON, cursor OFF
+    // 8:     0x80 - Set DDRAM address: Row 0, Col 0
+    // 9-28:  Row 1 characters (20 bytes)
+    // 29:    0xC0 - Set DDRAM address: Row 1, Col 0
+    // 30-49: Row 2 characters (20 bytes)
+
+    localparam logic [5:0] LAST_INDEX = 6'd49;
 
     typedef enum logic [2:0] {
         POWER_UP,
@@ -35,55 +49,48 @@ module lcdOutput #(
 
     logic [31:0] timer;
     logic [5:0]  index;
-    logic        nibble_phase;
 
     logic [7:0]  current_byte;
-    logic [3:0]  current_nibble;
     logic        current_rs;
-    logic        is_single_nibble;
 
     logic        lcd_rs;
-    logic [3:0]  lcd_db;
+    logic [7:0]  lcd_db;
 
     // Command and character lookup
     function automatic logic [7:0] get_data(input logic [5:0] i);
         logic [4:0] char_pos;
-        if (i >= 6'd10 && i <= 6'd29) begin
-            // Row 1 characters: index 10 -> MSB char [159:152], index 29 -> LSB char [7:0]
-            char_pos = 5'd19 - (i - 6'd10);
+        if (i >= 6'd9 && i <= 6'd28) begin
+            // Row 1 characters: index 9 -> MSB char [159:152], index 28 -> LSB char [7:0]
+            char_pos = 5'd19 - (i - 5'd9);
             get_data = row1[char_pos * 8 +: 8];
         end
-        else if (i >= 6'd31 && i <= 6'd50) begin
-            // Row 2 characters: index 31 -> MSB char [159:152], index 50 -> LSB char [7:0]
-            char_pos = 5'd19 - (i - 6'd31);
+        else if (i >= 6'd30 && i <= 6'd49) begin
+            // Row 2 characters: index 30 -> MSB char [159:152], index 49 -> LSB char [7:0]
+            char_pos = 5'd19 - (i - 5'd30);
             get_data = row2[char_pos * 8 +: 8];
         end
         else begin
             case (i)
-                // Single-nibble initialization steps
-                6'd0:  get_data = 8'h30;
-                6'd1:  get_data = 8'h30;
-                6'd2:  get_data = 8'h30;
-                6'd3:  get_data = 8'h20;
-
-                // Standard 4-bit commands
-                6'd4:  get_data = 8'h28; // Function set: 4-bit, 2 lines, 5x8 dots
-                6'd5:  get_data = 8'h08; // Display OFF
-                6'd6:  get_data = 8'h01; // Clear display
-                6'd7:  get_data = 8'h06; // Entry mode set: increment
-                6'd8:  get_data = 8'h0C; // Display ON, cursor OFF
-                6'd9:  get_data = 8'h80; // Set DDRAM address: Row 0, Col 0
-                6'd30: get_data = 8'hC0; // Set DDRAM address: Row 1, Col 0
+                6'd0:  get_data = 8'h30; // 8-bit init #1
+                6'd1:  get_data = 8'h30; // 8-bit init #2
+                6'd2:  get_data = 8'h30; // 8-bit init #3
+                6'd3:  get_data = 8'h38; // Function set: 8-bit, 2 lines, 5x8 dots
+                6'd4:  get_data = 8'h08; // Display OFF
+                6'd5:  get_data = 8'h01; // Clear display
+                6'd6:  get_data = 8'h06; // Entry mode set: increment
+                6'd7:  get_data = 8'h0C; // Display ON, cursor OFF
+                6'd8:  get_data = 8'h80; // Set DDRAM address: Row 0, Col 0
+                6'd29: get_data = 8'hC0; // Set DDRAM address: Row 1, Col 0
 
                 default: get_data = 8'h00;
             endcase
         end
     endfunction
 
-    // RS = 1 only for character data (indices 10..29 and 31..50)
+    // RS = 1 only for character data (indices 9..28 and 30..49)
     function automatic logic get_rs(input logic [5:0] i);
-        if ((i >= 6'd10 && i <= 6'd29) ||
-            (i >= 6'd31 && i <= 6'd50))
+        if ((i >= 6'd9 && i <= 6'd28) ||
+            (i >= 6'd30 && i <= 6'd49))
             get_rs = 1'b1;
         else
             get_rs = 1'b0;
@@ -93,61 +100,55 @@ module lcdOutput #(
     function automatic integer get_exec_wait(input logic [5:0] i);
         if (i == 6'd0)
             get_exec_wait = INIT_WAIT_5M;
-        else if (i == 6'd6)
+        else if (i == 6'd5)
             get_exec_wait = CLEAR_WAIT;
         else
             get_exec_wait = INIT_WAIT;
     endfunction
 
-    // Select the nibble to transmit
+    // Combinational lookup for current byte and RS
     always_comb begin
-        current_byte     = get_data(index);
-        current_rs       = get_rs(index);
-        is_single_nibble = (index <= 6'd3);
-
-        if (!nibble_phase)
-            current_nibble = current_byte[7:4];
-        else
-            current_nibble = current_byte[3:0];
+        current_byte = get_data(index);
+        current_rs   = get_rs(index);
     end
 
     // LCD controller FSM
     always_ff @(posedge clk or negedge reset) begin
         if (!reset) begin
-            state        <= POWER_UP;
-            timer        <= 32'd0;
-            index        <= 6'd0;
-            nibble_phase <= 1'b0;
+            state  <= POWER_UP;
+            timer  <= 32'd0;
+            index  <= 6'd0;
 
-            lcd_rs       <= 1'b0;
-            lcd_db       <= 4'd0;
+            lcd_rs <= 1'b0;
+            lcd_db <= 8'd0;
         end
         else begin
             case (state)
 
                 POWER_UP: begin
                     lcd_rs <= 1'b0;
-                    lcd_db <= 4'd0;
+                    lcd_db <= 8'd0;
 
                     if (timer >= POWER_WAIT - 1) begin
-                        timer        <= 32'd0;
-                        index        <= 6'd0;
-                        nibble_phase <= 1'b0;
-                        state        <= SETUP;
+                        timer <= 32'd0;
+                        index <= 6'd0;
+                        state <= SETUP;
                     end
                     else begin
                         timer <= timer + 32'd1;
                     end
                 end
 
+                // Put RS and full 8-bit data byte on the bus
                 SETUP: begin
                     lcd_rs <= current_rs;
-                    lcd_db <= current_nibble;
+                    lcd_db <= current_byte;
 
                     timer  <= 32'd0;
                     state  <= DATA_SETUP;
                 end
 
+                // Allow data/RS to settle before E rises
                 DATA_SETUP: begin
                     if (timer >= SETUP_WAIT - 1) begin
                         timer <= 32'd0;
@@ -158,6 +159,7 @@ module lcdOutput #(
                     end
                 end
 
+                // Pulse E HIGH (LCD latches all 8 bits on falling edge of E)
                 E_HIGH: begin
                     if (timer >= E_CYCLES - 1) begin
                         timer <= 32'd0;
@@ -168,27 +170,21 @@ module lcdOutput #(
                     end
                 end
 
+                // Hold E LOW for data hold time before waiting for execution
                 E_LOW: begin
                     if (timer >= SETUP_WAIT - 1) begin
                         timer <= 32'd0;
-
-                        if (is_single_nibble || nibble_phase) begin
-                            state <= EXEC_WAIT;
-                        end
-                        else begin
-                            nibble_phase <= 1'b1;
-                            state        <= SETUP;
-                        end
+                        state <= EXEC_WAIT;
                     end
                     else begin
                         timer <= timer + 32'd1;
                     end
                 end
 
+                // Wait for the LCD to finish processing the instruction
                 EXEC_WAIT: begin
                     if (timer >= get_exec_wait(index) - 1) begin
-                        timer        <= 32'd0;
-                        nibble_phase <= 1'b0;
+                        timer <= 32'd0;
 
                         if (index == LAST_INDEX) begin
                             state <= FINISHED;
@@ -216,7 +212,9 @@ module lcdOutput #(
         end
     end
 
-    // NPN transistor inversion
+    // NPN transistor inversion:
+    // FPGA LOW  -> transistor OFF -> pull-up pulls LCD pin HIGH
+    // FPGA HIGH -> transistor ON  -> transistor pulls LCD pin LOW
     assign transistor_rs = ~lcd_rs;
     assign transistor_e  = ~(state == E_HIGH);
     assign transistor_db = ~lcd_db;
