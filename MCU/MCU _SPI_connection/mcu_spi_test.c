@@ -12,10 +12,10 @@
 ////////////////////////////////////////////////
 
 #define MCK_FREQ 100000
-#define SONG PC15 
+#define SONG PB0 
 #define START PB7
-#define SPI_READY PB4
-#define GAME_OVER PA5
+#define SPI_READY PB1
+#define GAME_OVER PB6
 #define FRAME_ERROR PA12
 
 
@@ -73,19 +73,21 @@ int main(void) {
   pinMode(SPI_READY, GPIO_INPUT);
   pinMode(GAME_OVER, GPIO_OUTPUT);
   pinMode(FRAME_ERROR, GPIO_INPUT);
+  pinMode(START, GPIO_INPUT);
+  pinMode(SONG, GPIO_INPUT);
 
   // wait for start signal and song selection
   digitalWrite(GAME_OVER, 0);
-  while(!digitalRead(START));
+  while(!(digitalRead(START)));
   printf("Game starting...");
 
   // read song selection
   int songChoice = digitalRead(SONG);
-  if(songChoice == 0) {
-    printf("Song selected: Morning Song");
+  if(songChoice) {
+   printf("Song selected: Pajama Party");
   }
   else {
-    printf("Song selected: Pajama Party");
+    printf("Song selected: Morning Song");
   }
 
   /**
