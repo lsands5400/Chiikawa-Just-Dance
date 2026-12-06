@@ -59,22 +59,23 @@
     </folder>
     <folder Name="Source Files">
       <configuration Name="Common" filter="c;cpp;cxx;cc;h;s;asm;inc" />
-      <file file_name="main.c" />
-      <file file_name="STM32L432KC.h" />
-      <file file_name="STM32L432KC_FLASH.c" />
-      <file file_name="STM32L432KC_FLASH.h" />
-      <file file_name="STM32L432KC_GPIO.c" />
-      <file file_name="STM32L432KC_GPIO.h" />
-      <file file_name="STM32L432KC_I2C.c" />
-      <file file_name="STM32L432KC_I2C.h" />
-      <file file_name="STM32L432KC_RCC.c" />
-      <file file_name="STM32L432KC_RCC.h" />
-      <file file_name="STM32L432KC_SPI.c" />
-      <file file_name="STM32L432KC_SPI.h" />
-      <file file_name="STM32L432KC_TIM.c" />
-      <file file_name="STM32L432KC_TIM.h" />
-      <file file_name="STM32L432KC_USART.c" />
-      <file file_name="STM32L432KC_USART.h" />
+      <file file_name="MCU/MCU _SPI_connection/categories.h" />
+      <file file_name="MCU/MCU _SPI_connection/mcu_spi_test.c" />
+      <file file_name="MCU/STM32L432KC.h" />
+      <file file_name="MCU/STM32L432KC_FLASH.c" />
+      <file file_name="MCU/STM32L432KC_FLASH.h" />
+      <file file_name="MCU/STM32L432KC_GPIO.c" />
+      <file file_name="MCU/STM32L432KC_GPIO.h" />
+      <file file_name="MCU/STM32L432KC_I2C.c" />
+      <file file_name="MCU/STM32L432KC_I2C.h" />
+      <file file_name="MCU/STM32L432KC_RCC.c" />
+      <file file_name="MCU/STM32L432KC_RCC.h" />
+      <file file_name="MCU/STM32L432KC_SPI.c" />
+      <file file_name="MCU/STM32L432KC_SPI.h" />
+      <file file_name="MCU/STM32L432KC_TIM.c" />
+      <file file_name="MCU/STM32L432KC_TIM.h" />
+      <file file_name="MCU/STM32L432KC_USART.c" />
+      <file file_name="MCU/STM32L432KC_USART.h" />
     </folder>
     <folder Name="System Files">
       <file file_name="SEGGER_THUMB_Startup.s" />

@@ -1,6 +1,10 @@
 #include <stdio.h>
 #include <stm32l432xx.h>
-#include "STM32L432KC.h"
+#include "../STM32L432KC.h"
+#include "../STM32L432KC_GPIO.h"
+#include "../STM32L432KC_SPI.h"
+#include "../STM32L432KC_RCC.h"
+#include "../STM32L432KC_GPIO.h"
 #include "categories.h"
 
 ////////////////////////////////////////////////
@@ -8,64 +12,18 @@
 ////////////////////////////////////////////////
 
 #define MCK_FREQ 100000
-#define SONG PA8 
-#define START PA9
-#define SPI_READY PA6
+#define SONG PC15 
+#define START PB4
+#define SPI_READY PB7
 #define GAME_OVER PA5
-#define FRAME_ERROR PA10
+#define FRAME_ERROR PA12
+
 
 ////////////////////////////////////////////////
 // Function Prototypes
 ////////////////////////////////////////////////
 
 void sendCategory(char*);
-
-////////////////////////////////////////////////
-// Main
-////////////////////////////////////////////////
-
-int main(void) {
-
-  // Configure flash latency and set clock to run at 84 MHz
-
-  // Enable GPIOA clock
-  RCC->AHB2ENR |= (RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN);
-
-  // "clock divide" = master clock frequency / desired baud rate
-  // the phase for the SPI clock is 1 and the polarity is 0
-  initSPI(1, 0, 0);
-
-  pinMode(SPI_READY, GPIO_INPUT);
-  pinMode(GAME_OVER, GPIO_OUTPUT);
-  pinMode(FRAME_ERROR, GPIO_INPUT);
-
-  // wait for start signal and song selection
-  digitalWrite(GAME_OVER, 0);
-  while(!START);
-  printf("Game starting...");
-
-  // read song selection
-  int songChoice = digitalRead(SONG);
-  if(songChoice == 0) {
-    printf("Song selected: Morning Song");
-  }
-  else {
-    printf("Song selected: Pajama Party");
-  }
-
-  // debugging LEDs
-  pinMode(PA9, GPIO_OUTPUT);
-  pinMode(PA10, GPIO_OUTPUT);
-  digitalWrite(PA9, 0);
-  digitalWrite(PA10, 0);
-
-  // Artificial chip select signal to allow 8-bit CE-based SPI decoding on the logic analyzers.
-  pinMode(SPI_CE, GPIO_OUTPUT);
-  digitalWrite(SPI_CE, 1);
-
-  // send categories
-  sendCategories(category);
-}
 
 ////////////////////////////////////////////////
 // Functions
@@ -96,5 +54,56 @@ void sendCategories(const char* category[]) {
     }
     digitalWrite(GAME_OVER, 1);
 }
+
+////////////////////////////////////////////////
+// Main
+////////////////////////////////////////////////
+
+int main(void) {
+
+  // Configure flash latency and set clock to run at 84 MHz
+
+  // Enable GPIO clocks
+  RCC->AHB2ENR |= (RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN);
+
+  // "clock divide" = master clock frequency / desired baud rate
+  // the phase for the SPI clock is 1 and the polarity is 0
+  initSPI(1, 0, 0);
+
+  pinMode(SPI_READY, GPIO_INPUT);
+  pinMode(GAME_OVER, GPIO_OUTPUT);
+  pinMode(FRAME_ERROR, GPIO_INPUT);
+
+  // wait for start signal and song selection
+  digitalWrite(GAME_OVER, 0);
+  while(!digitalRead(START));
+  printf("Game starting...");
+
+  // read song selection
+  int songChoice = digitalRead(SONG);
+  if(songChoice == 0) {
+    printf("Song selected: Morning Song");
+  }
+  else {
+    printf("Song selected: Pajama Party");
+  }
+
+  /**
+  // debugging LEDs
+  pinMode(PA9, GPIO_OUTPUT);
+  pinMode(PA10, GPIO_OUTPUT);
+  digitalWrite(PA9, 0);
+  digitalWrite(PA10, 0);
+
+  // Artificial chip select signal to allow 8-bit CE-based SPI decoding on the logic analyzers.
+  pinMode(SPI_CE, GPIO_OUTPUT);
+  digitalWrite(SPI_CE, 1);
+  **/
+
+  // send categories
+  sendCategories(category);
+}
+
+
 
 

@@ -28,6 +28,9 @@ module spiReceiver (
     logic sclk_meta, sclk_sync, sclk_prev;
     logic cs_meta, cs_sync, cs_prev;
     logic mosi_meta, mosi_sync;
+    logic miso;
+
+    assign miso = spi_miso;
 
     always_ff @(posedge clk or posedge reset) begin
         if (reset) begin
@@ -124,7 +127,7 @@ module spiReceiver (
 
                     if (bit_count < 72) begin
                         shift_reg <= {
-                            shift_reg[78:0],
+                            shift_reg[70:0],
                             mosi_sync
                         };
 

@@ -15,13 +15,14 @@ module top(input logic start,
             output logic frame_error, // for debugging
             
             output logic song,
+            output logic gameStart,
             
             output logic lcd_rs,
             output logic lcd_e,
-            output logic [7:0] lcd_db);
+            output logic [3:0] lcd_db);
     logic[319:0] songSelLCD, jdLCD, lcd;
     logic[159:0] lcdRow1, lcdRow2;
-	logic gameStart, int_osc, frame_error;
+	logic int_osc, ready, done;
 
     assign lcdRow1 = lcd[319:160];
 	  assign lcdRow2 = lcd[159:0];
