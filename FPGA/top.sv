@@ -12,6 +12,7 @@ module top(input logic start,
             input logic game_end,
 
             output logic spi_ready,
+            output logic frame_error, // for debugging
             
             output logic song,
             
@@ -36,7 +37,7 @@ module top(input logic start,
     lcdMux lm(start, jdLCD, songSelLCD, lcd);
     songFSM sf(int_osc, reset, en, songSelect, start, 
       songSelLCD, gameStart, song);
-    justDance jd(int_osc, reset, gameStart, 
+    justDance jd(int_osc, reset, gameStart, game_end,
       spi_sclk, spi_cs_n, spi_mosi, spi_miso, 
       spi_ready, jdLCD, ready, done, frame_error);
     lcdOutput out(int_osc, reset, done, lcdRow1, lcdRow2, 

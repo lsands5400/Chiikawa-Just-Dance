@@ -12,6 +12,7 @@
 #define START PA9
 #define SPI_READY PA6
 #define GAME_OVER PA5
+#define FRAME_ERROR PA10
 
 ////////////////////////////////////////////////
 // Function Prototypes
@@ -33,6 +34,10 @@ int main(void) {
   // "clock divide" = master clock frequency / desired baud rate
   // the phase for the SPI clock is 1 and the polarity is 0
   initSPI(1, 0, 0);
+
+  pinMode(SPI_READY, GPIO_INPUT);
+  pinMode(GAME_OVER, GPIO_OUTPUT);
+  pinMode(FRAME_ERROR, GPIO_INPUT);
 
   // wait for start signal and song selection
   digitalWrite(GAME_OVER, 0);
@@ -78,6 +83,9 @@ void sendCategories(const char* category[]) {
         // Send all 9 characters
         for (int j = 0; j < 9; j++) {
             spiSendReceive(category[i][j]);
+            if(digitalRead(FRAME_ERROR) == 1) {
+                printf("Frame error detected");
+            }
         }
 
         // Wait for SPI transmission to finish

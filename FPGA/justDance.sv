@@ -3,6 +3,7 @@ module justDance (
     input logic clk,
     input logic reset,
     input logic start,
+    input logic game_end,
 
     // SPI connections
     input logic spi_sclk,
@@ -60,7 +61,7 @@ module justDance (
     // ----------------------------------------
 
     assign judgmentAccepted =
-        category_valid && ready && start;
+        category_valid && ready && start && (!game_end);
 
     assign sameAsLast =
         (category == previousCategory);
@@ -117,6 +118,7 @@ module justDance (
     // ----------------------------------------
 
     display lcdDisplay (
+        .game_end(game_end),
         .scoreDots(scoreASCII),
         .comboDots(comboASCII),
         .category(category),
