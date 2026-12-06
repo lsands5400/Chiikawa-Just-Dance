@@ -165,9 +165,9 @@ module gameFSM (
     // FSM state transitions and registers
     // ------------------------------------------------
 
-    always_ff @(posedge clk or posedge reset) begin
+    always_ff @(posedge clk or negedge reset) begin
 
-        if (reset) begin
+        if (!reset) begin
             state <= INIT_SCORE;
 
             category_reg <= 72'b0;

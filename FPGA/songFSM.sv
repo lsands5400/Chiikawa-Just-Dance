@@ -1,149 +1,117 @@
 // Lindsey Sands
 // lsands@g.hmc.edu
 // 11-15-2026
-// This is the song selection FSM. 
+// This is the song selection FSM.
 
 module songFSM (
-    input  logic clk,
-    input  logic reset,
-    input  logic en,
-    input  logic songSelect,
-    input  logic startButton,
+    input  logic         clk,
+    input  logic         reset,       // Active-low reset (matches lcdOutput)
+    input  logic         en,
+    input  logic         songSelect,
+    input  logic         startButton,
 
     output logic [319:0] songSelLCD,
-    output logic start,
-    output logic song
+    output logic         start,
+    output logic         song
 );
 
     typedef enum logic [1:0] {
-        S0, S1, S2
+        S0, // Prompt: Select a song
+        S1, // Song 0: Morning Dance
+        S2  // Song 1: Pajama Party
     } statetype;
 
     statetype state, nextstate;
 
-    logic startButtonPrev;
-    logic startPulse;
+    logic startButtonPrev, songSelectPrev;
+    logic startPulse, songSelectPulse;
+    logic gameStarted;
+    logic selectedSong;
 
-    // Rising edge detection
-    always_ff @(posedge clk) begin
-        if (reset)
+    // Rising-edge detection for both buttons
+    always_ff @(posedge clk or negedge reset) begin
+        if (!reset) begin
             startButtonPrev <= 1'b0;
-        else
+            songSelectPrev  <= 1'b0;
+        end
+        else begin
             startButtonPrev <= startButton;
+            songSelectPrev  <= songSelect;
+        end
     end
 
-    assign startPulse = startButton && !startButtonPrev;
+    assign startPulse      = startButton && !startButtonPrev;
+    assign songSelectPulse = songSelect  && !songSelectPrev;
 
-    // State register
-    always_ff @(posedge clk) begin
-        if (reset)
-            state <= S0;
-        else if (en)
+    // State register & latched game start / song choice
+    always_ff @(posedge clk or negedge reset) begin
+        if (!reset) begin
+            state        <= S0;
+            gameStarted  <= 1'b0;
+            selectedSong <= 1'b0;
+        end
+        else if (en) begin
             state <= nextstate;
+
+            if ((state == S1 || state == S2) && startPulse) begin
+                gameStarted  <= 1'b1;
+                selectedSong <= (state == S2); // 0 = Morning Dance, 1 = Pajama Party
+            end
+        end
     end
 
-    // Next-state logic
+    assign start = gameStarted;
+    assign song  = selectedSong;
+
+    // Next-state logic (advances once per songSelect button press)
     always_comb begin
         nextstate = state;
 
-        case (state)
-            S0: begin
-                if (songSelect)
-                    nextstate = S1;
-            end
+        if (!gameStarted) begin
+            case (state)
+                S0: begin
+                    if (songSelectPulse)
+                        nextstate = S1;
+                end
 
-            S1: begin
-                if (songSelect && !startPulse)
-                    nextstate = S2;
-            end
+                S1: begin
+                    if (songSelectPulse && !startPulse)
+                        nextstate = S2;
+                end
 
-            S2: begin
-                if (songSelect && !startPulse)
-                    nextstate = S0;
-            end
+                S2: begin
+                    if (songSelectPulse && !startPulse)
+                        nextstate = S0; 
+                end
 
-            default: nextstate = S0;
-        endcase
+                default: nextstate = S0;
+            endcase
+        end
     end
 
-    // Output logic
+    // LCD text output logic (each row is exactly 20 characters = 160 bits)
     always_comb begin
-        start = 1'b0;
-        song = 1'b0;
-        songSelLCD = {20{8'h20}};
+        songSelLCD = {40{8'h20}}; // Default all 40 characters to spaces
 
         case (state)
-
-            // S0: Select a song
             S0: begin
-                songSelLCD[159:56] = {
-                    8'h53, // S
-                    8'h65, // e
-                    8'h6C, // l
-                    8'h65, // e
-                    8'h63, // c
-                    8'h74, // t
-                    8'h20, // space
-                    8'h61, // a
-                    8'h20, // space
-                    8'h73, // s
-                    8'h6F, // o
-                    8'h6E, // n
-                    8'h67  // g
-                };
+                songSelLCD[319:160] = "Select a song       ";
+                songSelLCD[159:0]   = " Press select       ";
             end
 
-            // S1: Morning Dance
             S1: begin
-                songSelLCD[159:56] = {
-                    8'h4D, // M
-                    8'h6F, // o
-                    8'h72, // r
-                    8'h6E, // n
-                    8'h69, // i
-                    8'h6E, // n
-                    8'h67, // g
-                    8'h20, // space
-                    8'h44, // D
-                    8'h61, // a
-                    8'h6E, // n
-                    8'h63, // c
-                    8'h65  // e
-                };
-
-                song = 1'b0;
-
-                if (startPulse)
-                    start = 1'b1;
+                songSelLCD[319:160] = "Selected Song:      ";
+                songSelLCD[159:0]   = " Morning Dance      ";
             end
 
-            // S2: Pajama Party
             S2: begin
-                songSelLCD[159:56] = {
-                    8'h50, // P
-                    8'h61, // a
-                    8'h6A, // j
-                    8'h61, // a
-                    8'h6D, // m
-                    8'h61, // a
-                    8'h20, // space
-                    8'h50, // P
-                    8'h61, // a
-                    8'h72, // r
-                    8'h74, // t
-                    8'h79  // y
-                };
-
-                song = 1'b1;
-
-                if (startPulse)
-                    start = 1'b1;
+                songSelLCD[319:160] = "Selected Song:      ";
+                songSelLCD[159:0]   = " Pajama Party       ";
             end
 
             default: begin
-                songSelLCD = {20{8'h20}};
+                songSelLCD = {40{8'h20}};
             end
-
         endcase
     end
 

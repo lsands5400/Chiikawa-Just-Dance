@@ -32,8 +32,8 @@ module spiReceiver (
 
     assign miso = spi_miso;
 
-    always_ff @(posedge clk or posedge reset) begin
-        if (reset) begin
+    always_ff @(posedge clk or negedge reset) begin
+        if (!reset) begin
             sclk_meta <= 1'b0;
             sclk_sync <= 1'b0;
 
@@ -80,9 +80,9 @@ module spiReceiver (
     // Receive and assemble SPI frame
     // ----------------------------------------
 
-    always_ff @(posedge clk or posedge reset) begin
+    always_ff @(posedge clk or negedge reset) begin
 
-        if (reset) begin
+        if (!reset) begin
             sclk_prev <= 1'b0;
             cs_prev <= 1'b1;
 

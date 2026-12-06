@@ -66,8 +66,8 @@ module justDance (
     assign sameAsLast =
         (category == previousCategory);
 
-    always_ff @(posedge clk or posedge reset) begin
-        if (reset) begin
+    always_ff @(posedge clk or negedge reset) begin
+        if (!reset) begin
             previousCategory <=
                 72'h20_20_20_20_20_20_20_20_20;
         end

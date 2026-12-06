@@ -12,4 +12,4 @@ static const char* category[4] = {
 "Miss     "
 };
 
-#endif     
+#endif
