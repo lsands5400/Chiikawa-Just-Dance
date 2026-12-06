@@ -13,8 +13,8 @@
 
 #define MCK_FREQ 100000
 #define SONG PC15 
-#define START PB4
-#define SPI_READY PB7
+#define START PB7
+#define SPI_READY PB4
 #define GAME_OVER PA5
 #define FRAME_ERROR PA12
 
