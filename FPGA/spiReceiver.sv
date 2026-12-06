@@ -7,6 +7,7 @@ module spiReceiver (
     input logic spi_sclk,
     input logic spi_cs_n,
     input logic spi_mosi,
+    input logic spi_miso, // unused
 
     // Handshake with game FSM
     input logic game_ready,

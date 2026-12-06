@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 // Output score string
-const char* category[4] = {
+static const char* category[4] = {
 "Perfect  ",
 "Good     ",
 "OK       ",

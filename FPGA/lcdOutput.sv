@@ -3,6 +3,7 @@ module lcdOutput #(
 )(
     input  logic          clk,
     input  logic          reset,
+    input  logic          refresh,
     input  logic [159:0]  row1,
     input  logic [159:0]  row2,
 
@@ -28,12 +29,13 @@ module lcdOutput #(
     // 5:     0x01 - Clear display (wait 2.5 ms)
     // 6:     0x06 - Entry mode set: increment
     // 7:     0x0C - Display ON, cursor OFF
-    // 8:     0x80 - Set DDRAM address: Row 0, Col 0
+    // 8:     0x80 - Set DDRAM address: Row 0, Col 0  <-- Refresh restarts here
     // 9-28:  Row 1 characters (20 bytes)
     // 29:    0xC0 - Set DDRAM address: Row 1, Col 0
     // 30-49: Row 2 characters (20 bytes)
 
-    localparam logic [5:0] LAST_INDEX = 6'd49;
+    localparam logic [5:0] REFRESH_INDEX = 6'd8;
+    localparam logic [5:0] LAST_INDEX    = 6'd49;
 
     typedef enum logic [2:0] {
         POWER_UP,
@@ -47,27 +49,29 @@ module lcdOutput #(
 
     state_t state;
 
-    logic [31:0] timer;
-    logic [5:0]  index;
+    logic [31:0]  timer;
+    logic [5:0]   index;
 
-    logic [7:0]  current_byte;
-    logic        current_rs;
+    logic [159:0] row1_buf;
+    logic [159:0] row2_buf;
+    logic         refresh_pending;
 
-    logic        lcd_rs;
-    logic [7:0]  lcd_db;
+    logic [7:0]   current_byte;
+    logic         current_rs;
 
-    // Command and character lookup
+    logic         lcd_rs;
+    logic [7:0]   lcd_db;
+
+    // Command and character lookup (reads from buffered row1_buf / row2_buf)
     function automatic logic [7:0] get_data(input logic [5:0] i);
         logic [4:0] char_pos;
         if (i >= 6'd9 && i <= 6'd28) begin
-            // Row 1 characters: index 9 -> MSB char [159:152], index 28 -> LSB char [7:0]
-            char_pos = 5'd19 - (i - 5'd9);
-            get_data = row1[char_pos * 8 +: 8];
+            char_pos = 5'd19 - (i - 6'd9);
+            get_data = row1_buf[char_pos * 8 +: 8];
         end
         else if (i >= 6'd30 && i <= 6'd49) begin
-            // Row 2 characters: index 30 -> MSB char [159:152], index 49 -> LSB char [7:0]
-            char_pos = 5'd19 - (i - 5'd30);
-            get_data = row2[char_pos * 8 +: 8];
+            char_pos = 5'd19 - (i - 6'd30);
+            get_data = row2_buf[char_pos * 8 +: 8];
         end
         else begin
             case (i)
@@ -115,14 +119,21 @@ module lcdOutput #(
     // LCD controller FSM
     always_ff @(posedge clk or negedge reset) begin
         if (!reset) begin
-            state  <= POWER_UP;
-            timer  <= 32'd0;
-            index  <= 6'd0;
+            state           <= POWER_UP;
+            timer           <= 32'd0;
+            index           <= 6'd0;
+            row1_buf        <= 160'd0;
+            row2_buf        <= 160'd0;
+            refresh_pending <= 1'b0;
 
-            lcd_rs <= 1'b0;
-            lcd_db <= 8'd0;
+            lcd_rs          <= 1'b0;
+            lcd_db          <= 8'd0;
         end
         else begin
+            // Capture any refresh pulse that arrives while busy
+            if (refresh)
+                refresh_pending <= 1'b1;
+
             case (state)
 
                 POWER_UP: begin
@@ -130,9 +141,12 @@ module lcdOutput #(
                     lcd_db <= 8'd0;
 
                     if (timer >= POWER_WAIT - 1) begin
-                        timer <= 32'd0;
-                        index <= 6'd0;
-                        state <= SETUP;
+                        timer           <= 32'd0;
+                        index           <= 6'd0;
+                        row1_buf        <= row1;
+                        row2_buf        <= row2;
+                        refresh_pending <= 1'b0;
+                        state           <= SETUP;
                     end
                     else begin
                         timer <= timer + 32'd1;
@@ -199,8 +213,17 @@ module lcdOutput #(
                     end
                 end
 
+                // Idle until refresh == 1 (or a refresh arrived during the previous write)
                 FINISHED: begin
                     timer <= 32'd0;
+
+                    if (refresh || refresh_pending) begin
+                        row1_buf        <= row1;
+                        row2_buf        <= row2;
+                        refresh_pending <= 1'b0;
+                        index           <= REFRESH_INDEX; // Jump to 0x80 (Row 0, Col 0)
+                        state           <= SETUP;
+                    end
                 end
 
                 default: begin

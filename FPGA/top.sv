@@ -8,10 +8,11 @@ module top(input logic start,
             input logic spi_sclk,
             input logic spi_cs_n,
             input logic spi_mosi,
+            input logic spi_miso, // unused
+            input logic game_end,
 
             output logic spi_ready,
             
-            output logic gameStart,
             output logic song,
             
             output logic lcd_rs,
@@ -19,7 +20,7 @@ module top(input logic start,
             output logic [7:0] lcd_db);
     logic[319:0] songSelLCD, jdLCD, lcd;
     logic[159:0] lcdRow1, lcdRow2;
-	logic gameStart, int_osc, ready, done, frame_error;
+	logic gameStart, int_osc, frame_error;
 
     assign lcdRow1 = lcd[319:160];
 	  assign lcdRow2 = lcd[159:0];
@@ -35,8 +36,9 @@ module top(input logic start,
     lcdMux lm(start, jdLCD, songSelLCD, lcd);
     songFSM sf(int_osc, reset, en, songSelect, start, 
       songSelLCD, gameStart, song);
-    justDance jd(int_osc, reset, gameStart, spi_sclk, spi_cs_n, spi_mosi, 
+    justDance jd(int_osc, reset, gameStart, 
+      spi_sclk, spi_cs_n, spi_mosi, spi_miso, 
       spi_ready, jdLCD, ready, done, frame_error);
-    lcdOutput out(int_osc, reset, lcdRow1, lcdRow2, 
+    lcdOutput out(int_osc, reset, done, lcdRow1, lcdRow2, 
       lcd_rs, lcd_e, lcd_db);
 endmodule

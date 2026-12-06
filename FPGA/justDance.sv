@@ -8,6 +8,7 @@ module justDance (
     input logic spi_sclk,
     input logic spi_cs_n,
     input logic spi_mosi,
+    input logic spi_miso,
     output logic spi_ready,
 
     // LCD
@@ -43,6 +44,7 @@ module justDance (
         .spi_sclk(spi_sclk),
         .spi_cs_n(spi_cs_n),
         .spi_mosi(spi_mosi),
+        .spi_miso(spi_miso),
 
         .game_ready(ready && start),
 

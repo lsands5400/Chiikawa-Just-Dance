@@ -10,6 +10,8 @@
 #define MCK_FREQ 100000
 #define SONG PA8 
 #define START PA9
+#define SPI_READY PA6
+#define GAME_OVER PA5
 
 ////////////////////////////////////////////////
 // Function Prototypes
@@ -33,7 +35,8 @@ int main(void) {
   initSPI(1, 0, 0);
 
   // wait for start signal and song selection
-  while(!START); // TODO: can I replace this with spi_ready/load?
+  digitalWrite(GAME_OVER, 0);
+  while(!START);
   printf("Game starting...");
 
   // read song selection
@@ -45,10 +48,6 @@ int main(void) {
     printf("Song selected: Pajama Party");
   }
 
-  // Load and done pins
-  pinMode(PA5, GPIO_OUTPUT);  // LOAD
-  pinMode(PA6, GPIO_INPUT);   // DONE
-  
   // debugging LEDs
   pinMode(PA9, GPIO_OUTPUT);
   pinMode(PA10, GPIO_OUTPUT);
@@ -56,8 +55,8 @@ int main(void) {
   digitalWrite(PA10, 0);
 
   // Artificial chip select signal to allow 8-bit CE-based SPI decoding on the logic analyzers.
-  pinMode(PA11, GPIO_OUTPUT);
-  digitalWrite(PA11, 1);
+  pinMode(SPI_CE, GPIO_OUTPUT);
+  digitalWrite(SPI_CE, 1);
 
   // send categories
   sendCategories(category);
@@ -67,24 +66,27 @@ int main(void) {
 // Functions
 ////////////////////////////////////////////////
 
-void sendCategories(char* category) {
-    int i;
+void sendCategories(const char* category[]) {
+    for (int i = 0; i < 4; i++) {
 
-    // Write LOAD high
-    digitalWrite(PA5, 1);
+        // Wait until FPGA is ready
+        while (!digitalRead(SPI_READY));
 
-    // Send categories
-    // TODO: currently, this loop never ends
-    for(i = 0; i < 4; i++) {
-        digitalWrite(PA11, 1); // Arificial CE high
-        spiSendReceive(category[i]);
-        digitalWrite(PA11, 0); // Arificial CE low
-        if(i == 3) {
-            i == 0;
+        // Pull chip select low
+        digitalWrite(SPI_CE, 0);
+
+        // Send all 9 characters
+        for (int j = 0; j < 9; j++) {
+            spiSendReceive(category[i][j]);
         }
-    }
 
-    while(SPI1->SR & SPI_SR_BSY); // Confirm all SPI transactions are completed
-    digitalWrite(PA5, 0); // Write LOAD low
+        // Wait for SPI transmission to finish
+        while (SPI1->SR & SPI_SR_BSY);
+
+        // End SPI transaction
+        digitalWrite(SPI_CE, 1);
+    }
+    digitalWrite(GAME_OVER, 1);
 }
+
 
