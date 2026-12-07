@@ -98,7 +98,7 @@ module lcdOutput #(
 
                 6'd30: get_data = 8'hC0;
 
-                default: get_data = 8'h00;
+                default: get_data = 8'h20;
             endcase
         end
     endfunction

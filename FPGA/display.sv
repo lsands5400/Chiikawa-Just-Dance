@@ -11,20 +11,25 @@ module display (
         lcd = {40{8'h20}};
 
         if (!game_end) begin
-            // Row 1: SCORE: xxxxxx
+			
+			// Row 1: Judgment + combo
             lcd[319:160] = {
-                8'h53, 8'h43, 8'h4F, 8'h52, 8'h45, 8'h3A,
-                scoreDots,
-                8'h20, 8'h20
+                category[71:16], // First 7 characters
+                8'h20, // 1 char
+                8'h43, 8'h3A, // 2 char
+                comboDots[39:0], // 5 char
+				8'h20, 8'h20, 8'h20, 8'h20, 8'h20 // 5 char
+            };
+			
+            // Row 2: SCORE: xxxxxx
+            lcd[159:0] = {
+                8'h20, // 1 char
+				8'h53, 8'h43, 8'h4F, 8'h52, 8'h45, 8'h3A, // 6 characters
+                scoreDots, // 6 characters
+                8'h20, 8'h20, 8'h20, 8'h20, 8'h20,
+				8'h20, 8'h20 // 7 characters
             };
 
-            // Row 2: Judgment + combo
-            lcd[159:0] = {
-                category[71:16], // First 7 characters
-                8'h20,
-                8'h43, 8'h3A,
-                comboDots[39:0]
-            };
         end
         else begin
             // Row 1: GAME OVER!
@@ -40,13 +45,15 @@ module display (
 
             // Row 2: FINAL SCORE: xxxxxx
             lcd[159:0] = {
+				 8'h20,
                 8'h46, 8'h49, 8'h4E, 8'h41,  // FINA
                 8'h4C,                       // L
                 8'h20,
                 8'h53, 8'h43, 8'h4F, 8'h52,  // SCOR
                 8'h45,                       // E
                 8'h3A,                       // :
-                scoreDots
+                scoreDots, 
+				8'h20
             };
         end
     end

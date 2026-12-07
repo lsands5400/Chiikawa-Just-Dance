@@ -8,6 +8,14 @@ The game has two dances to choose from: 1) "Morning Song" and 2) "Pajama Party".
 
 ![](media/pajama_party.gif)
 
+## Parts
+This repository is built for specific components. 
+
+FPGA -> iCE40 UP5K
+MCU -> STM32L432KC
+LCD -> CFAH2002A-TMI-JT
+IMU -> LSM6DSOX
+
 ## Repository Features
 There are a few different repository features. 
 
