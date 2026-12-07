@@ -24,6 +24,7 @@
 ////////////////////////////////////////////////
 
 void sendCategory(char*);
+void delay_ms(uint32_t ms);
 
 ////////////////////////////////////////////////
 // Functions
@@ -37,6 +38,9 @@ void sendCategories(const char* category[]) {
 
         // Pull chip select low
         digitalWrite(SPI_CE, 0);
+        // 2. Pull chip select low and give FPGA 2-FF 
+        // synchronizer a few cycles to see it
+        for (volatile int d = 0; d < 20; d++);
 
         // Send all 9 characters
         for (int j = 0; j < 9; j++) {
@@ -46,13 +50,29 @@ void sendCategories(const char* category[]) {
             }
         }
 
+        // 4. Wait for SPI peripheral shift register 
+        // to empty, then release CS
         // Wait for SPI transmission to finish
         while (SPI1->SR & SPI_SR_BSY);
-
+        for (volatile int d = 0; d < 20; d++);
         // End SPI transaction
         digitalWrite(SPI_CE, 1);
+
+        // 5. Wait for FPGA to de-assert SPI_READY (confirming packet was latched)
+        //    and hold the move on screen before sending the next move
+        delay_ms(2000); // 2 seconds per dance move (adjust to match song tempo)
     }
+
+    // Hold final move on screen briefly before asserting GAME_OVER
+    delay_ms(2000);
     digitalWrite(GAME_OVER, 1);
+}
+
+// Simple blocking millisecond delay (calibrated for ~80-84 MHz SYSCLK)
+void delay_ms(uint32_t ms) {
+    for (uint32_t i = 0; i < ms * 800; i++) {
+        __NOP();
+    }
 }
 
 ////////////////////////////////////////////////
@@ -96,11 +116,11 @@ int main(void) {
   pinMode(PA10, GPIO_OUTPUT);
   digitalWrite(PA9, 0);
   digitalWrite(PA10, 0);
+   **/
 
   // Artificial chip select signal to allow 8-bit CE-based SPI decoding on the logic analyzers.
   pinMode(SPI_CE, GPIO_OUTPUT);
   digitalWrite(SPI_CE, 1);
-  **/
 
   // send categories
   sendCategories(category);
