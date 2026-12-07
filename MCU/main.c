@@ -92,7 +92,7 @@ void delay_ms(uint32_t ms) {
 ////////////////////////////////////////////////
 // Main
 ////////////////////////////////////////////////
-
+/*
 int main(void) { 
   // Enable GPIO clocks
   RCC->AHB2ENR |= (RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOBEN | RCC_AHB2ENR_GPIOCEN);
@@ -179,3 +179,4 @@ int main(void) {
 
   while (1); // Prevent main() from returning
 }
+*/

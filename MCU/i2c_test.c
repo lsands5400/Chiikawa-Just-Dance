@@ -10,8 +10,10 @@
 #include "STM32L432KC_GPIO.h"
 #include "STM32L432KC_RCC.h"
 #include "STM32L432KC_I2C.h"
+#include "main.c"
 
 // LSM6DSOX Register Addresses
+
 #define LSM6DSOX_WHO_AM_I    0x0F  // Expected return value: 0x6C
 #define LSM6DSOX_CTRL1_XL    0x10  // Accelerometer control
 #define LSM6DSOX_CTRL2_G     0x11  // Gyroscope control
@@ -21,12 +23,6 @@
 #define AF4   4
 #define HIGH  1
 #define LOW   0
-
-void delay_ms(uint32_t ms) {
-  for (uint32_t i = 0; i < ms * 800; i++) {
-    __NOP();
-  }
-}
 
 int main(void) {
   // 1. Enable GPIO clocks

@@ -1,13 +1,13 @@
 Output/Debug/Obj/chiikawa-just-dance/STM32L432KC_I2C.o: \
   C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC_I2C.c \
-  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC.h \
-  C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\stdio.h \
+  C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\stdint.h \
   C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\__SEGGER_RTL.h \
   C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\__SEGGER_RTL_ConfDefaults.h \
   C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\__SEGGER_RTL_Conf.h \
   C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\__SEGGER_RTL_Arm_Conf.h \
+  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC.h \
+  C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\stdio.h \
   C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\stdlib.h \
-  C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\stdint.h \
   C:\Users\lindz\OneDrive\Documents\e155\project\STM32L4xx\Device\Include\stm32l432xx.h \
   C:\Users\lindz\OneDrive\Documents\e155\project\CMSIS_5\CMSIS\Core\Include\core_cm4.h \
   C:\Users\lindz\OneDrive\Documents\e155\project\CMSIS_5\CMSIS\Core\Include\cmsis_version.h \

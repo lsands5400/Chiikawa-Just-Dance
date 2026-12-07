@@ -43,6 +43,11 @@
       project_directory=""
       project_type="Executable"
       target_reset_script="Reset();" />
+    <configuration
+      Name="Debug"
+      linker_printf_fmt_level="int"
+      linker_printf_fp_enabled="Float"
+      linker_printf_width_precision_supported="Yes" />
     <folder Name="CMSIS Files">
       <file file_name="STM32L4xx/Device/Include/stm32l4xx.h" />
       <file file_name="STM32L4xx/Device/Source/system_stm32l4xx.c">
@@ -60,7 +65,10 @@
     <folder Name="Source Files">
       <configuration Name="Common" filter="c;cpp;cxx;cc;h;s;asm;inc" />
       <file file_name="MCU/MCU _SPI_connection/categories.h" />
-      <file file_name="MCU/MCU _SPI_connection/mcu_spi_test.c" />
+      <file file_name="MCU/i2c_test.c">
+        <configuration Name="Common" gcc_printf_return_value="Yes" />
+        <configuration Name="Debug" gcc_printf_return_value="Yes" />
+      </file>
       <file file_name="MCU/STM32L432KC.h" />
       <file file_name="MCU/STM32L432KC_FLASH.c" />
       <file file_name="MCU/STM32L432KC_FLASH.h" />

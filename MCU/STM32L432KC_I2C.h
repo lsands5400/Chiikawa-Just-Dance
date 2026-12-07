@@ -25,7 +25,7 @@ void setI2CCLK(void);
 
 void i2cMasterMode(void);
 
-void i2cSend(char send, uint32_t size);
+void i2cSend(const uint8_t *data, uint32_t size, uint8_t stop);
 
 void i2cReceive(uint8_t *dataOut, uint32_t size);
 
