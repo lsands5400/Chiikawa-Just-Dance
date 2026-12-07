@@ -3,146 +3,143 @@
 // STM32L432KC_I2C.c
 // Source code for I2C functions
 
+#include <stdint.h>
 #include "STM32L432KC.h"
 #include "STM32L432KC_GPIO.h"
 #include "STM32L432KC_RCC.h"
 #include "STM32L432KC_I2C.h"
 
-volatile uint32_t numBytesTX = 0; 
-volatile char* dataIn = 0; 
+#define LSM6DSOX_ADDR 0b1101010 // SA0 connected to GND (0x6A)
 
-void initI2C(void){
-  // Initial settings
+void setI2CCLK(void) {
+  // Set I2C1 clock source to HSI16 (16 MHz) in RCC_CCIPR
+  // Bits [13:12] I2C1SEL: 00 = PCLK, 01 = SYSCLK, 10 = HSI16
+  RCC->CR |= RCC_CR_HSION;
+  while (!(RCC->CR & RCC_CR_HSIRDY)); // Wait for HSI16 to stabilize
 
-  // Enable peripheral's clock
-  RCC->APB1ENR1 |= RCC_APB1SMENR1_I2C1SMEN;
+  RCC->CCIPR &= ~RCC_CCIPR_I2C1SEL;
+  RCC->CCIPR |= (0b10 << RCC_CCIPR_I2C1SEL_Pos);
+}
 
-  // Clear PE bit in I2C_CR1
+void initI2C(void) {
+  // 1. Configure I2C1 kernel clock (HSI16 = 16 MHz)
+  setI2CCLK();
+
+  // 2. Enable I2C1 peripheral clock (ENR1, not SMENR1)
+  RCC->APB1ENR1 |= RCC_APB1ENR1_I2C1EN;
+
+  // 3. Configure GPIO pins for I2C1 (e.g., PA9 = SCL, PA10 = SDA on AF4)
+  // Note: Ensure GPIOA clock is enabled and pins are set to Alternate Function 4,
+  // Open-Drain, Very High Speed, with Pull-ups enabled.
+  gpioEnable(GPIO_PORT_A);
+  pinMode(PA9, GPIO_ALT);
+  pinMode(PA10, GPIO_ALT);
+  GPIOA->OTYPER |= (1 << 9) | (1 << 10);       // Open-drain
+  GPIOA->OSPEEDR |= (0b11 << 18) | (0b11 << 20); // High speed
+  GPIOA->PUPDR |= (0b01 << 18) | (0b01 << 20);   // Internal pull-ups (external 4.7k recommended)
+  GPIOA->AFR[1] |= (4 << GPIO_AFRH_AFSEL9_Pos) | (4 << GPIO_AFRH_AFSEL10_Pos); // AF4 = I2C1
+
+  // 4. Disable I2C before configuration (Clear PE bit)
   I2C1->CR1 &= ~I2C_CR1_PE;
 
-  // Configure ANFOFF and DNF[3:0] in I2C_CR1
-  // Enable analog noise filter
-  I2C1->CR1 |= (1 << I2C_CR1_ANFOFF_Pos);
-  // Disable digital noise filter
-  I2C1->CR1 &= ~(0b1111 << I2C_CR1_DNF_Pos);
+  // 5. Configure noise filters
+  I2C1->CR1 &= ~I2C_CR1_ANFOFF;               // 0 = Analog noise filter ENABLED
+  I2C1->CR1 &= ~(0b1111 << I2C_CR1_DNF_Pos);  // Digital noise filter disabled
 
-  // Configure PRESC[3:0], SDADEL[3:0], SCLDEL[3:0],
-    // SCLH[7:0], SCLL[7:0] in I2C_TIMINGR
-  // These values are based on Table 183 in the MCU 
-  // reference manual. It has example timing seeting for 
-  // fI2CCLK = 48MHz with fast-mode on
-  // TODO: Fix this values to fit in the required ranges
-  // in 6 of the LSM6DSOX datasheet 
-  I2C1->TIMINGR |= (5 << I2C_TIMINGR_PRESC_Pos);
+  // 6. Configure I2C_TIMINGR for 400 kHz Fast-Mode using HSI16 (16 MHz)
+  // From STM32L4 Reference Manual Table 182 (f_I2CCLK = 16 MHz, 400 kHz):
+  // PRESC = 1, SCLL = 0x9, SCLH = 0x3, SDADEL = 0x2, SCLDEL = 0x3
+  I2C1->TIMINGR = 0; // Clear register first
+  I2C1->TIMINGR |= (1 << I2C_TIMINGR_PRESC_Pos);
   I2C1->TIMINGR |= (0x9 << I2C_TIMINGR_SCLL_Pos);
   I2C1->TIMINGR |= (0x3 << I2C_TIMINGR_SCLH_Pos);
-  I2C1->TIMINGR |= (0x3 << I2C_TIMINGR_SDADEL_Pos);
+  I2C1->TIMINGR |= (0x2 << I2C_TIMINGR_SDADEL_Pos);
   I2C1->TIMINGR |= (0x3 << I2C_TIMINGR_SCLDEL_Pos);
-  
-  // Configure NOSTRETCH in I2C_CR1
-  // Clear clock stretching because of master mode
-  I2C1->CR1 &= ~(1 << I2C_CR1_NOSTRETCH_Pos); 
 
-  // Set PE bit in I2C_CR1
-  // Enables I2C (DO THIS LAST)
-  I2C1->CR1 |= I2C_CR1_PE; 
+  // 7. Enable clock stretching (must be 0 in Master mode)
+  I2C1->CR1 &= ~I2C_CR1_NOSTRETCH;
+
+  // 8. Enable I2C peripheral (DO THIS LAST)
+  I2C1->CR1 |= I2C_CR1_PE;
 }
 
-void setI2CCLK(void){
-  // Set fI2CCLK to 48MHz
-  // TODO: implement this
-}
-
-void i2cMasterMode(void){
-  // Master initialization
-  // Addrssing mode (7-bit or 10-bit): ADD10
-  // The IMU has a 7-bit address
+void i2cMasterMode(void) {
+  // 7-bit addressing mode
   I2C1->CR2 &= ~I2C_CR2_ADD10;
 
-  // Slave address to be sent
-  I2C1->CR2 &= ~(0b1111111 << I2C_CR2_SADD_Pos);
-  // "The slave address (SAD) associated to the LSM6DSOX
-  // is 110101xb...If the SDO/SA0 pin is connected to ground
-  // the LSb value is 0 (address 1101010b)" 
-  // (LSM6DSOX datasheet, 18)
-  I2C1->CR2 |= (0b1101010 << I2C_CR2_SADD_Pos);
+  // Set 7-bit slave address in SADD[7:1] (shifted left by 1)
+  I2C1->CR2 &= ~I2C_CR2_SADD;
+  I2C1->CR2 |= ((LSM6DSOX_ADDR << 1) << I2C_CR2_SADD_Pos);
 
-  // Initial settings
-
-  // Enable interrupts and/or DMA in I2C_CR1
-  // Enable TXIS flag for transmissions
-  I2C1->CR1 |= I2C_CR1_TXIE;
-  // Enable RXNE flag for receiving
-  I2C1->CR1 |= I2C_CR1_RXIE;
-
+  // Keep interrupts disabled since i2cSend/i2cReceive use polling
+  I2C1->CR1 &= ~(I2C_CR1_TXIE | I2C_CR1_RXIE);
 }
 
-// NOTE: This is written to only handle size <= 255
-// Master transmission protocol based on Figure 369 in 
-// MCU reference manual
-void i2cSend(char send, uint32_t size) {
-  // Transfer direction
-  // 0: write
-  I2C1->CR2 &= ~I2C_CR2_RD_WRN;
+// Writes 'size' bytes from 'data' to the slave.
+// Set 'stop' = 1 to end with a STOP condition, or 0 to hold the bus for a Repeated START.
+void i2cSend(const uint8_t *data, uint32_t size, uint8_t stop) {
+  uint32_t numBytesTX = 0;
 
-  // Number of bytes to be transferred
+  // Configure transfer: Write (RD_WRN = 0), clear & set NBYTES
+  I2C1->CR2 &= ~(I2C_CR2_RD_WRN | I2C_CR2_NBYTES | I2C_CR2_AUTOEND);
   I2C1->CR2 |= (size << I2C_CR2_NBYTES_Pos);
 
-  // Set START bit
+  if (stop) {
+    I2C1->CR2 |= I2C_CR2_AUTOEND; // Automatically send STOP after NBYTES
+  }
+
+  // Generate START condition
   I2C1->CR2 |= I2C_CR2_START;
 
-  while (1) {
-    if (((I2C1->ISR >> I2C_ISR_NACKF_Pos) & 1) == 1) {
-      break;
+  while (numBytesTX < size) {
+    // Check for NACK
+    if (I2C1->ISR & I2C_ISR_NACKF) {
+      I2C1->ICR |= I2C_ICR_NACKCF; // Clear NACK flag
+      return;
     }
 
-    if (((I2C1->ISR >> I2C_ISR_TXIS_Pos) & 1) == 1) {
-      I2C1->TXDR = send;
-      numBytesTX += 1;
-      if (numBytesTX == size) {
-        if (((I2C1->ISR >> I2C_ISR_TC_Pos) & 1) == 1) {
-            I2C1->CR2 |= I2C_CR2_START;
-            // Set I2C_CR2.START with slave address NBYTES
-            // TODO: Finish this/ is this it?
-        }
-        else {
-          break;
-        }
-      }
+    // Wait until TXDR is ready for next byte
+    if (I2C1->ISR & I2C_ISR_TXIS) {
+      I2C1->TXDR = data[numBytesTX];
+      numBytesTX++;
     }
+  }
+
+  if (stop) {
+    // Wait for hardware-generated STOPF flag, then clear it
+    while (!(I2C1->ISR & I2C_ISR_STOPF));
+    I2C1->ICR |= I2C_ICR_STOPCF;
+  } else {
+    // Wait for Transfer Complete (TC) so caller can issue a Repeated START
+    while (!(I2C1->ISR & I2C_ISR_TC));
   }
 }
 
-// NOTE: This is written to only handle size <= 255
-// Master receiver protocol based on Figure 372 in 
-// MCU reference manual
-char* i2cReceive(uint32_t size) {
-  // Transfer direction
-  // 1: read
-  I2C1->CR2 |= I2C_CR2_RD_WRN;
+// Reads 'size' bytes from the slave into 'dataOut' and ends with a STOP condition.
+void i2cReceive(uint8_t *dataOut, uint32_t size) {
+  uint32_t numBytesRX = 0;
 
-  // Number of bytes to be transferred
-  I2C1->CR2 |= (size << I2C_CR2_NBYTES_Pos);
+  // Configure transfer: Read (RD_WRN = 1), clear & set NBYTES, enable AUTOEND
+  I2C1->CR2 &= ~(I2C_CR2_NBYTES);
+  I2C1->CR2 |= I2C_CR2_RD_WRN | (size << I2C_CR2_NBYTES_Pos) | I2C_CR2_AUTOEND;
 
-  // Set START bit
+  // Generate START (or Repeated START) condition
   I2C1->CR2 |= I2C_CR2_START;
 
-  while (1) {
-    if (((I2C1->ISR >> I2C_ISR_RXNE_Pos) & 1) == 1) {
-      // Store each byte in a char array
-      dataIn[numBytesTX] = (I2C1->RXDR << I2C_RXDR_RXDATA_Pos); 
-      numBytesTX += 1;
-      if (numBytesTX == size) {
-        if (((I2C1->ISR >> I2C_ISR_TC_Pos) & 1) == 1) {
-            I2C1->CR2 |= I2C_CR2_START;
-            // Set I2C_CR2.START with slave address NBYTES
-            // TODO: Finish this/ is this it?
-        }
-        else {
-          break;
-        }
-      }
+  while (numBytesRX < size) {
+    if (I2C1->ISR & I2C_ISR_NACKF) {
+      I2C1->ICR |= I2C_ICR_NACKCF;
+      return;
+    }
+
+    // Wait until RXDR has received data
+    if (I2C1->ISR & I2C_ISR_RXNE) {
+      dataOut[numBytesRX] = (uint8_t)(I2C1->RXDR & I2C_RXDR_RXDATA);
+      numBytesRX++;
     }
   }
-  return dataIn;
+
+  // Wait for hardware-generated STOPF flag, then clear it
+  while (!(I2C1->ISR & I2C_ISR_STOPF));
+  I2C1->ICR |= I2C_ICR_STOPCF;
 }

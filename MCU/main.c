@@ -16,9 +16,7 @@
 #define HIGH 1
 #define LOW 0
 
-int main(void) {
-  
-  // I2C test 
+int main(void) { 
 
   // GPIO set up
   gpioEnable(GPIO_PORT_A);

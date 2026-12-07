@@ -9,10 +9,10 @@
 #include <stdint.h>
 #include <stm32l432xx.h>
 
-#define I2C_CS 6    // PA6
-#define I2C_SCL 9   // PA9
-#define I2C_SDA 10  // PA10
-#define I2C_SA0 8   // PA8
+#define I2C_CS  PA9   // PA9
+#define I2C_SCL PA6   // PA6
+#define I2C_SDA PA5  // PA5
+#define I2C_SA0 PA8   // PA8
 
 ///////////////////////////////////////////////////////////////////////////////
 // Function prototypes
