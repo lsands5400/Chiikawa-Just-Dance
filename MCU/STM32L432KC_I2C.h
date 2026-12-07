@@ -9,9 +9,9 @@
 #include <stdint.h>
 #include <stm32l432xx.h>
 
-#define I2C_CS  PA9   // PA9
-#define I2C_SCL PA6   // PA6
-#define I2C_SDA PA5  // PA5
+#define I2C_CS  PA6   // PA6
+#define I2C_SCL PA9   // PA9
+#define I2C_SDA PA10  // PA10
 #define I2C_SA0 PA8   // PA8
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -27,6 +27,6 @@ void i2cMasterMode(void);
 
 void i2cSend(char send, uint32_t size);
 
-char* i2cReceive(uint32_t size);
+void i2cReceive(uint8_t *dataOut, uint32_t size);
 
 #endif
