@@ -45,29 +45,35 @@ module gameFSM_tb;
         assert (score_value === 17'd0 && combo_value === 4'd0)
             else $error("FAIL: Initial score/combo not 0");
 
-        // 1. First "Perfect  " (same = 0)
+        // 1. First "Perfect  " (same = 0 -> +3000, combo stays 0)
         send_judgment("Perfect  ", 1'b0);
-        $display("After 1st Perfect: score=%0d, combo=%0d", score_value, combo_value);
-        assert (score_value > 0 && combo_value == 4'd1)
-            else $error("FAIL: 1st Perfect did not increment score/combo");
+        $display("After 1st Perfect (same=0): score=%0d, combo=%0d", score_value, combo_value);
+        assert (score_value == 17'd3000 && combo_value == 4'd0)
+            else $error("FAIL: Expected score=3000, combo=0; got score=%0d, combo=%0d", score_value, combo_value);
 
-        // 2. Second "Perfect  " (same = 1 -> streak bonus)
+        // 2. Second "Perfect  " (same = 1 -> combo increments to 1)
         send_judgment("Perfect  ", 1'b1);
         $display("After 2nd Perfect (same=1): score=%0d, combo=%0d", score_value, combo_value);
+        assert (score_value > 17'd3000 && combo_value == 4'd1)
+            else $error("FAIL: Expected combo=1; got score=%0d, combo=%0d", score_value, combo_value);
+
+        // 3. Third "Perfect  " (same = 1 -> combo increments to 2)
+        send_judgment("Perfect  ", 1'b1);
+        $display("After 3rd Perfect (same=1): score=%0d, combo=%0d", score_value, combo_value);
         assert (combo_value == 4'd2)
-            else $error("FAIL: 2nd Perfect combo expected 2, got %0d", combo_value);
+            else $error("FAIL: Expected combo=2; got score=%0d, combo=%0d", score_value, combo_value);
 
-        // 3. "Good     " (same = 0)
+        // 4. "Good     " (same = 0 -> +2000, combo resets to 0)
         send_judgment("Good     ", 1'b0);
-        $display("After Good: score=%0d, combo=%0d", score_value, combo_value);
-        assert (combo_value == 4'd3)
-            else $error("FAIL: Good combo expected 3, got %0d", combo_value);
+        $display("After Good (same=0): score=%0d, combo=%0d", score_value, combo_value);
+        assert (combo_value == 4'd0)
+            else $error("FAIL: Expected combo reset to 0 on same=0; got %0d", combo_value);
 
-        // 4. "Miss     " -> combo should reset to 0 while score stays preserved
+        // 5. "Miss     " (same = 0 -> +0, combo stays 0)
         send_judgment("Miss     ", 1'b0);
         $display("After Miss: score=%0d, combo=%0d", score_value, combo_value);
         assert (combo_value == 4'd0)
-            else $error("FAIL: Miss did not reset combo to 0, got %0d", combo_value);
+            else $error("FAIL: Miss did not keep combo at 0; got %0d", combo_value);
 
         $display("=== gameFSM_tb PASSED ===");
         $finish;
