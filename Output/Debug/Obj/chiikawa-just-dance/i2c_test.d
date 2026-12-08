@@ -21,9 +21,4 @@ Output/Debug/Obj/chiikawa-just-dance/i2c_test.o: \
   C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC_FLASH.h \
   C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC_USART.h \
   C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC_SPI.h \
-  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC_I2C.h \
-  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\main.c \
-  C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\math.h \
-  C:\Program\ Files\SEGGER\SEGGER\ Embedded\ Studio\ 8.24\include\__SEGGER_RTL_FP.h \
-  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\pajama_party.h \
-  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\morning_song.h
+  C:\Users\lindz\OneDrive\Documents\e155\project\MCU\STM32L432KC_I2C.h
