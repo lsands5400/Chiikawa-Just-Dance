@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-// 5 simplified gesture classes matching your Pajama Party legend
+// Gesture indices for Pajama Party
 #define MOVE_PA_HAND_TO_FACE    0    // 1s-3s, 6s-7s, 11s-11.5s, 13s-17s
 #define MOVE_PB_HAND_TO_WAIST   1    // 3s-4s, 8s-9s, 11.5s-12s
 #define MOVE_PC_KEEP_AT_FACE    2    // 7s-8s (static hold pose)
@@ -55,3 +55,5 @@ static const uint16_t PAJAMA_PARTY_START_MS[TOTAL_MOVES_PAJAMA] = {
 };
 
 #endif // PAJAMA_PARTY_H
+
+

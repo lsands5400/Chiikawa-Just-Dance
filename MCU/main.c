@@ -164,6 +164,10 @@ int main(void) {
   digitalWrite(GAME_OVER, LOW);
   digitalWrite(SPI_CE, HIGH);
 
+  // Enable internal pull-down resistors on START (PB7) and SONG (PB0) so floating pins never false-trigger
+  GPIOB->PUPDR &= ~((3UL << (7 * 2)) | (3UL << (0 * 2)));
+  GPIOB->PUPDR |=  ((2UL << (7 * 2)) | (2UL << (0 * 2)));
+
   // Initialize I2C, 1 ms SysTick, and SPI master
   initI2C();
   initSysTick();
@@ -179,14 +183,21 @@ int main(void) {
   delay_ms(50);
 
   printf("\n=== Just Dance Multi-Song MCU/IMU Ready (10 Hz) ===\n");
-  printf("Waiting for START button (PB7)...\n");
+  printf("Select song (PB0) and press START button (PB7)...\n");
 
   uint8_t startReg = LSM6DSOX_OUTX_L_G, buf[12];
 
   // Continuous loop allowing back-to-back song rounds
   while (1) {
     digitalWrite(GAME_OVER, LOW);
-    while (!digitalRead(START));
+
+    // Wait for a clean rising-edge button press on START (PB7) with 30 ms debounce
+    while (digitalRead(START));   // Ensure START is released first
+    delay_ms(30);
+    while (!digitalRead(START));  // Block until START button is actually pressed
+    delay_ms(30);                 // Debounce rising edge
+    if (!digitalRead(START)) continue; // Ignore brief noise glitches
+
     printf("Game starting!\n");
 
     // Select song configuration based on PB0 level (1 = Pajama Party, 0 = Morning Song)
@@ -197,7 +208,7 @@ int main(void) {
 
     printf("Song selected: "); printf(activeSong.name); printf("\n");
 
-    int32_t totalScore = 0, combo = 0;
+    //int32_t totalScore = 0, combo = 0;
     uint32_t nextSampleTime = msTicks;
 
     // Iterate through every choreography window in the active song
@@ -290,27 +301,38 @@ int main(void) {
 
       bool mostlyStationary = (stationaryCount >= (targetSamples * 85 / 100));
 
+      //if (!isStaticHold && mostlyStationary) { gradeIdx = 3; }
+      //else if (sim >= 0.85f && onsetDelayMs <= 400) { gradeIdx = 0; totalScore += 100; combo++; } // Perfect
+      //else if (sim >= 0.72f && onsetDelayMs <= 800) { gradeIdx = 1; totalScore += 70; combo++; } // Good 
+      //else if (sim >= 0.55f) { gradeIdx = 2; totalScore += 40; combo++; } // Ok
+      //else { gradeIdx = 3; } // Miss 
+
+      //if (gradeIdx == 3) combo = 0; // Reset combo streak on MISS
+
       if (!isStaticHold && mostlyStationary) { gradeIdx = 3; }
-      else if (sim >= 0.85f && onsetDelayMs <= 400) { gradeIdx = 0; totalScore += 100; combo++; } // Perfect
-      else if (sim >= 0.72f && onsetDelayMs <= 800) { gradeIdx = 1; totalScore += 70; combo++; } // Good 
-      else if (sim >= 0.55f) { gradeIdx = 2; totalScore += 40; combo++; } // Ok
+      else if (sim >= 0.85f && onsetDelayMs <= 400) { gradeIdx = 0;} // Perfect
+      else if (sim >= 0.72f && onsetDelayMs <= 800) { gradeIdx = 1;} // Good 
+      else if (sim >= 0.55f) { gradeIdx = 2;} // Ok
       else { gradeIdx = 3; } // Miss 
 
-      if (gradeIdx == 3) combo = 0; // Reset combo streak on MISS
 
       // Send grade string to FPGA over SPI and print telemetry
       const char* resultStr = category[gradeIdx];
       sendCategory(resultStr);
 
+      //printf("Window "); printInt(moveIdx + 1); printf(" (t="); printInt(startMs); printf(" ms) | Grade: '");
+      //printf(resultStr); printf("' | Sim%: "); printInt(simPct); printf(" | Onset: "); printInt(onsetDelayMs);
+      //printf(" ms | Combo: "); printInt(combo); printf(" | Score: "); printInt(totalScore); printf("\n");
+
       printf("Window "); printInt(moveIdx + 1); printf(" (t="); printInt(startMs); printf(" ms) | Grade: '");
-      printf(resultStr); printf("' | Sim%: "); printInt(simPct); printf(" | Onset: "); printInt(onsetDelayMs);
-      printf(" ms | Combo: "); printInt(combo); printf(" | Score: "); printInt(totalScore); printf("\n");
+      printf(resultStr); printf("\n");
     }
 
     // Assert GAME_OVER high to trigger end-of-song screen on FPGA, then wait for START release
     delay_ms(500);
     digitalWrite(GAME_OVER, HIGH);
-    printf("Song finished! Final Score: "); printInt(totalScore); printf("\n");
+    //printf("Song finished! Final Score: "); printInt(totalScore); printf("\n");
+    printf("Song finished!"); printf("\n");
 
     while (digitalRead(START));
     delay_ms(200);
